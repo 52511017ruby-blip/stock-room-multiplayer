@@ -1,0 +1,9 @@
+{
+  "name": "stock-room-multiplayer",
+  "version": "1.0.0",
+  "description": "多人連線模擬操盤室（伺服器權威、有管理後台）",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node test/smoke.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}

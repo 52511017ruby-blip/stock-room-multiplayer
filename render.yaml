@@ -1,0 +1,14 @@
+# Render Blueprint：把這個專案推到 GitHub，在 Render 選 New → Blueprint 即可
+services:
+  - type: web
+    name: stock-room
+    runtime: node
+    plan: free            # 免費方案閒置會休眠、重新部署會清掉存檔；要長期營運請改付費方案並掛 Disk
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false       # 部署時在 Render 後台自己輸入，不要寫在檔案裡
+      - key: START_CASH
+        value: "10000000"
