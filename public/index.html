@@ -39,6 +39,8 @@ select,input[type=number],input[type=text]{width:100%;padding:11px 10px;border-r
 .hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:8px 0 2px}
 .hd .n{font-size:18px;font-weight:700;white-space:nowrap}.hd .p{font-size:26px;font-weight:800;white-space:nowrap}.hd .c{font-size:16px;font-weight:700;white-space:nowrap}
 .hd2{flex:1 0 100%;font-size:12px;color:var(--mut);min-height:18px}
+#ct-line,#ct-k{padding:11px 20px;min-height:44px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:14px}
+#ct-line.on,#ct-k.on{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
 canvas{width:100%;height:150px;display:block;background:var(--inp);border-radius:10px;border:1px solid var(--bd)}
 table{width:100%;border-collapse:collapse}
 .bk td{padding:0 6px;height:24px;font-size:14px;position:relative}
@@ -55,11 +57,12 @@ table{width:100%;border-collapse:collapse}
 .msg{height:44px;overflow-y:auto;font-size:14px;margin-top:10px;padding:6px 8px;border-radius:8px;background:var(--sel)}
 .msg.err{color:var(--up)}
 /* 持倉 / 排行 / 消息 */
-#pos,#lb{height:min(460px,58vh)}
+#pos,#lb{min-height:120px;max-height:min(460px,58vh)}
 #news{height:min(520px,62vh)}
 .tb td,.tb th{padding:8px 4px;border-bottom:1px solid var(--bd);font-size:14px;text-align:right}
 .tb th{font-size:12px;color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--card)}
 .tb td:first-child,.tb th:first-child{text-align:left}
+#lb td:nth-child(2),#lb th:nth-child(2){text-align:left}
 .tb tr.me td{background:var(--sel);font-weight:700}
 .nw{padding:8px 4px;border-bottom:1px solid var(--bd);font-size:14px}
 .nw small{display:block}.nw.good{border-left:3px solid var(--up);padding-left:8px}.nw.bad{border-left:3px solid var(--dn);padding-left:8px}.nw.flow{border-left:3px solid var(--warn);padding-left:8px}
@@ -68,7 +71,7 @@ table{width:100%;border-collapse:collapse}
 #join .box{background:var(--card);border-radius:16px;padding:20px;max-width:380px;width:100%}
 #join h2{margin:0 0 6px}#join p{margin:6px 0 14px;color:var(--mut);font-size:14px}
 #go{width:100%;margin-top:10px;padding:14px;border-radius:12px;border:0;background:var(--acc);color:#fff;font-size:17px;font-weight:700}
-#toast{position:fixed;left:10px;right:10px;bottom:max(14px,env(safe-area-inset-bottom));max-width:620px;margin:0 auto;pointer-events:none;z-index:30;display:flex;flex-direction:column;gap:6px}
+#toast{position:fixed;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));max-width:620px;margin:0 auto;pointer-events:none;z-index:30;display:flex;flex-direction:column;gap:6px}
 #toast div{background:#111827;color:#fff;border-radius:10px;padding:9px 12px;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .hint{font-size:12px;color:var(--mut)}
 .badge.w{background:#d97706}.badge.d{background:#dc2626}
@@ -112,6 +115,7 @@ table{width:100%;border-collapse:collapse}
   <canvas id="cv"></canvas>
   <table class="bk num" id="bk"></table>
   <div class="ord">
+    <label class="hint" for="lots">張數</label>
     <input id="lots" type="number" inputmode="numeric" min="1" step="1" value="1" aria-label="張數">
     <div class="qrow"><button data-q="1">+1</button><button data-q="10">+10</button><button data-q="100">+100</button><button data-q="1000">+1000</button><button data-q="max">全部</button></div>
     <div class="est num" id="est"></div>
@@ -250,12 +254,12 @@ function updateHead() {
   $('hd2').textContent = bk ? ('昨收 ' + bk.prev.toFixed(2) + '　漲停 ' + bk.lu.toFixed(2) + '　跌停 ' + bk.ld.toFixed(2)) : '';
 }
 function drawBook() {
-  const t = $('bk'); if (!bk || bk.sid !== sel) return;
+  const t = $('bk'); if (!bk || bk.sid !== sel) { t.innerHTML = '<tr><td class="l">五檔</td><td class="pr mut">載入中…</td><td class="q"></td></tr>'; return; }
   const maxq = Math.max(1, ...bk.a.map(x => x[1]), ...bk.b.map(x => x[1]));
   const rows = [];
   for (let i = 0; i < 5; i++) { const x = bk.a[4 - i]; rows.push(x ? ['賣' + (5 - i), x, 'dn'] : ['賣' + (5 - i), null, 'dn']); }
   for (let i = 0; i < 5; i++) { const x = bk.b[i]; rows.push(['買' + (i + 1), x || null, 'up']); }
-  let h = '';
+  let h = '<tr><td class="l"></td><td class="pr mut" style="font-size:12px">價格</td><td class="q mut" style="font-size:12px">張數</td></tr>';
   rows.forEach(r => {
     const x = r[1]; const w = x ? Math.round(x[1] / maxq * 100) : 0;
     h += '<tr><td class="l">' + r[0] + '</td><td class="pr ' + r[2] + '">' + (x ? x[0].toFixed(2) : '—') + '</td><td class="q"><i class="bar" style="width:' + w + '%;background:var(--' + r[2] + ')"></i>' + (x ? fmt(x[1]) : '') + '</td></tr>';
@@ -280,7 +284,8 @@ function drawChart() {
     g.lineWidth = 2; g.strokeStyle = h[h.length - 1] >= (bk && bk.sid === sel ? bk.prev : h[0]) ? up : dn; g.beginPath();
     h.forEach((v, i) => { i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); }); g.stroke();
   }
-  g.fillStyle = mut; g.font = '11px sans-serif'; g.fillText(hi.toFixed(2), 4, 12); g.fillText(lo.toFixed(2), 4, H - 4);
+  g.strokeStyle = mut; g.globalAlpha = .25; g.lineWidth = 1; [0.25, 0.5, 0.75].forEach(f => { g.beginPath(); g.moveTo(0, H * f); g.lineTo(W, H * f); g.stroke(); }); g.globalAlpha = 1;
+  g.fillStyle = mut; g.font = '11px sans-serif'; g.fillText(hi.toFixed(2), 4, 12); g.fillText(((hi + lo) / 2).toFixed(2), 4, H / 2); g.fillText(lo.toFixed(2), 4, H - 4);
 }
 function myPos() { return me && me.pos && me.pos[sel] ? me.pos[sel] : [0, 0, 0, 0, 0]; }
 function estimate(side, n) { // 依目前看得到的五檔估算
@@ -295,6 +300,7 @@ function updateEst() {
   let t = '買進約 ' + fmt(b.v + Math.max(20, b.v * 0.001425)) + '（含手續費）';
   t += '\n賣出約 ' + fmt(s.v - Math.max(20, s.v * 0.001425) - s.v * 0.003) + '（扣費稅後）';
   if (me) t += '\n你持有 ' + p[0] + ' 張，放空 ' + p[2] + ' 張';
+  $('b-sell').disabled = !p[0]; $('b-cover').disabled = !p[2]; $('b-sell').style.opacity = p[0] ? 1 : .35; $('b-cover').style.opacity = p[2] ? 1 : .35;
   if (b.left > 0) t += '\n⚠ 超過目前五檔的量，會繼續掃價，可能直接封板';
   e.textContent = t; e.style.whiteSpace = 'pre-line';
 }
