@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>操盤室 管理後台</title>
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--tx:#111827;--mut:#6b7280;--bd:#e5e7eb;--up:#d7263d;--dn:#0a9a4b;--acc:#2f5bea;--warn:#b45309;--sel:#eef2ff;--inp:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0f17;--card:#141a26;--tx:#e8ecf4;--mut:#93a0b8;--bd:#25304a;--up:#ff5a6e;--dn:#34d27b;--acc:#7da2ff;--warn:#fbbf24;--sel:#1c2640;--inp:#0f1522}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+body{padding:max(8px,env(safe-area-inset-top)) 10px 30px;max-width:900px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px}
+h2{margin:0 0 8px;font-size:17px}h3{margin:12px 0 6px;font-size:15px}
+.num{font-variant-numeric:tabular-nums}.up{color:var(--up)}.dn{color:var(--dn)}.flat,.mut,small{color:var(--mut)}
+input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--inp);color:var(--tx);font-size:16px}
+button{padding:10px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:14px}
+button.p{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+button.r{background:var(--up);color:#fff;border-color:var(--up)}button.g{background:var(--dn);color:#fff;border-color:var(--dn)}
+button.armed{background:#d9363e!important;color:#fff!important;outline:2px solid #fff;box-shadow:0 0 0 3px #d9363e}
+.grid{display:grid;gap:8px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-items:start}.bar small{display:block;font-size:12px}.bar b{display:block;line-height:1.25}
+.scroll{overflow-y:auto;overscroll-behavior:contain}
+#slist{height:260px}#plist{height:360px}#log{height:84px;font-size:13px;padding:6px 8px;background:var(--sel);border-radius:8px;overflow-y:auto}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;border-bottom:1px solid var(--bd);font-size:14px;text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);font-size:12px;color:var(--mut)}td:first-child,th:first-child{text-align:left}
+tr.sel td{background:var(--sel)}tr.clk{cursor:pointer}
+.acts{display:flex;gap:4px;justify-content:flex-end}.acts button{padding:5px 8px;font-size:12px}
+.hd{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:6px 0}.hd .n{font-size:18px;font-weight:700}.hd .p{font-size:26px;font-weight:800}.hd .c{font-weight:700}.hd2{flex:1 0 100%;font-size:12px;color:var(--mut);min-height:18px}
+#login{max-width:340px;margin:12vh auto}
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <h2>🔐 管理後台</h2>
+  <p class="mut">輸入伺服器設定的管理員密碼。</p>
+  <input id="pw" type="password" placeholder="管理員密碼" autocomplete="current-password">
+  <button class="p" id="lg" style="width:100%;margin-top:10px;padding:13px">登入</button>
+  <p id="lerr" class="up"></p>
+</div>
+
+<div id="app" style="display:none">
+  <div class="card"><div class="bar num">
+    <div><small>線上／玩家</small><b id="on">—</b></div><div><small>日／時段</small><b id="dy">—</b></div>
+    <div><small>大盤</small><b id="ix">—</b></div><div><small>狀態</small><b id="stt">—</b></div>
+  </div><div id="log" style="margin-top:8px">操作結果會顯示在這裡</div></div>
+
+  <div class="card">
+    <h2>⚡ 即時操控股價</h2>
+    <select id="ssel"></select>
+    <div class="hd num"><span class="n" id="hn">—</span><span class="p" id="hp">—</span><span class="c" id="hc">—</span><span class="hd2" id="hd2"></span></div>
+    <div class="grid g2"><input id="price" type="number" inputmode="decimal" step="any" placeholder="直接設定價格"><button class="p" id="setp">設定股價</button></div>
+    <h3>一鍵拉抬／砸盤</h3>
+    <div class="grid g4" id="pumps"></div>
+    <h3>封板</h3>
+    <div class="grid g3"><button class="r" id="lup">漲停鎖死</button><button class="g" id="ldn">跌停鎖死</button><button id="loff">解除鎖板</button></div>
+    <h3>內在價值（股價長期會往這裡靠）</h3>
+    <div class="grid g2"><input id="fv" type="number" inputmode="decimal" step="any" placeholder="新的內在價值"><button id="setfv">設定</button></div>
+    <h3>全部股票（點一下選取）</h3>
+    <div class="scroll" id="slist"></div>
+  </div>
+
+  <div class="card">
+    <h2>📰 發布消息</h2>
+    <div class="grid g2"><select id="nsid"></select><input id="ntxt" type="text" maxlength="80" placeholder="消息內容（最多 80 字）"></div>
+    <div class="grid g3" style="margin-top:8px"><input id="npct" type="number" inputmode="decimal" step="any" placeholder="影響 %（利多正、利空負）" value="3"><input id="ntk" type="number" inputmode="numeric" placeholder="持續幾個時段" value="20"><button class="p" id="nsend">發布</button></div>
+    <h3>公告</h3>
+    <div class="grid g2"><input id="atxt" type="text" maxlength="100" placeholder="公告內容"><button id="asend">發送公告</button></div>
+  </div>
+
+  <div class="card">
+    <h2>🎛 市場控制</h2>
+    <div class="grid g3"><button id="pz">⏸ 暫停</button><button id="rs">▶ 繼續</button><select id="tk"><option value="500">0.5 秒／時段</option><option value="1000">1 秒</option><option value="2000" selected>2 秒</option><option value="5000">5 秒</option><option value="10000">10 秒</option></select></div>
+    <div class="grid g2" style="margin-top:8px"><input id="vol" type="number" inputmode="decimal" step="any" placeholder="波動倍率（1=正常）" value="1"><button id="setvol">套用波動</button></div>
+    <div class="grid g2" style="margin-top:8px"><input id="sc" type="number" inputmode="numeric" placeholder="新玩家起始資金"><button id="setsc">套用（既有玩家不變）</button></div>
+    <div class="grid g4" style="margin-top:8px"><input id="t1" type="number" step="any" placeholder="中實戶 ×"><input id="t2" type="number" step="any" placeholder="大戶 ×"><input id="t3" type="number" step="any" placeholder="主力 ×"><button id="settier">套用等級門檻</button></div>
+    <div class="mut" style="font-size:12px;margin-top:4px" id="tierinfo"></div>
+    <h3>危險操作（要按兩次確認）</h3>
+    <div class="grid g2"><button class="r dng" id="rm">重置市場（清空所有持股）</button><button class="r dng" id="rp">重置所有玩家帳戶</button></div>
+  </div>
+
+  <div class="card">
+    <h2>👥 玩家管理</h2>
+    <div class="grid g3" style="margin-bottom:8px"><input id="gv" type="number" inputmode="numeric" placeholder="給／扣現金（負數）"><div class="mut" style="grid-column:2/4;font-size:12px;align-self:center">先填金額，再按該玩家的「給錢」</div></div>
+    <div class="scroll" id="plist"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Math.round(n).toLocaleString('en-US');
+function moneyH(n) { const a = Math.abs(n), s = n < 0 ? '-' : ''; if (a >= 1e8) return s + (a / 1e8).toFixed(2) + ' 億'; if (a >= 1e4) return s + (a / 1e4).toFixed(1) + ' 萬'; return s + fmt(n); }
+const sg = x => (x > 0 ? '+' : '') + x.toFixed(2);
+const cls = x => x > 0 ? 'up' : x < 0 ? 'dn' : 'flat';
+const TIERS = ['散戶', '中實戶', '大戶', '主力'];
+let ws = null, authed = false, A = null, sel = 0, retry = 0, built = false;
+function log(t, ok) { const e = $('log'); e.textContent = t; e.style.color = ok === false ? 'var(--up)' : ''; }
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onopen = () => { retry = 0; const pw = sessionStorage.getItem('mp_apw'); if (pw) ws.send(JSON.stringify({ t: 'admin', pw })); };
+  ws.onclose = () => { authed = false; $('stt').textContent = '連線中斷，重連中…'; setTimeout(connect, Math.min(8000, 1000 + 1500 * retry++)); };
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMsg(m); };
+}
+const cmd = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(Object.assign({ t: 'acmd' }, o))); };
+function onMsg(m) {
+  if (m.t === 'ares') {
+    if (m.login) { authed = true; $('login').style.display = 'none'; $('app').style.display = 'block'; return; }
+    if (!authed) { $('lerr').textContent = m.msg; sessionStorage.removeItem('mp_apw'); return; }
+    log(m.msg, m.ok);
+  } else if (m.t === 'atick') { A = m; render(); }
+}
+$('lg').onclick = () => { const pw = $('pw').value; if (!pw) return; sessionStorage.setItem('mp_apw', pw); $('lerr').textContent = ''; ws.send(JSON.stringify({ t: 'admin', pw })); };
+$('pw').onkeydown = e => { if (e.key === 'Enter') $('lg').click(); };
+
+function build() {
+  built = true;
+  A.names.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; $('ssel').appendChild(o); const o2 = document.createElement('option'); o2.value = i; o2.textContent = n; $('nsid').appendChild(o2); });
+  const o = document.createElement('option'); o.value = 'all'; o.textContent = '🌐 全市場'; $('nsid').insertBefore(o, $('nsid').firstChild); $('nsid').value = 'all';
+  [-10, -5, -3, -1, 1, 3, 5, 10].forEach(p => { const b = document.createElement('button'); b.textContent = (p > 0 ? '拉 +' : '砸 ') + p + '%'; b.className = p > 0 ? 'r' : 'g'; b.onclick = () => cmd({ cmd: 'pump', sid: sel, pct: p }); $('pumps').appendChild(b); });
+  $('tk').value = String(A.cfg.tickMs); $('vol').value = A.cfg.volMult;
+}
+function render() {
+  if (!built) build();
+  $('on').textContent = A.online + ' 線上 ／ ' + A.np + ' 位'; $('dy').textContent = '第 ' + A.day + ' 天 ' + A.dt + '/' + A.dn;
+  $('ix').textContent = A.idx + '（' + sg(A.idxch) + '%）'; $('ix').className = cls(A.idxch); $('stt').textContent = A.paused ? '⏸ 暫停中' : '▶ 運行中（' + A.tickMs + 'ms）';
+  const t = A.cfg.tierX; $('tierinfo').textContent = '目前門檻（總資產 ÷ 起始資金）：中實戶 ' + t[0] + '×、大戶 ' + t[1] + '×、主力 ' + t[2] + '×；新玩家起始資金 ' + fmt(A.cfg.startCash);
+  const s = A.s[sel];
+  $('hn').textContent = A.names[sel]; $('hp').textContent = s[0].toFixed(2); $('hp').className = 'p ' + cls(s[1]); $('hc').textContent = sg(s[1]) + '%'; $('hc').className = 'c ' + cls(s[1]);
+  $('hd2').textContent = '漲停 ' + A.lu[sel] + '　跌停 ' + A.ld[sel] + '　內在價值 ' + A.fv[sel] + (s[2] ? '　🔒 鎖板中' : '') + (A.queues[sel] ? '　排隊 ' + fmt(A.queues[sel]) + ' 張' : '') + (A.flags[sel][1] ? '　🚨處置中' : A.flags[sel][0] ? '　⚠注意' : '') + '　嫌疑 ' + A.flags[sel][2];
+  const sl = $('slist'), keep = sl.scrollTop; let h = '<table class="num"><tr><th>股票</th><th>現價</th><th>漲跌</th><th>狀態</th><th>排隊</th></tr>';
+  A.names.forEach((n, i) => { const x = A.s[i]; h += '<tr class="clk ' + (i === sel ? 'sel' : '') + '" data-i="' + i + '"><td>' + esc(n) + '</td><td class="' + cls(x[1]) + '">' + x[0].toFixed(2) + '</td><td class="' + cls(x[1]) + '">' + sg(x[1]) + '%</td><td>' + (x[2] ? '🔒' : '') + (A.flags[i][1] ? '🚨' : A.flags[i][0] ? '⚠' : '') + '</td><td>' + (A.queues[i] ? fmt(A.queues[i]) : '') + '</td></tr>'; });
+  sl.innerHTML = h + '</table>'; sl.scrollTop = keep; sl.querySelectorAll('tr.clk').forEach(r => r.onclick = () => { sel = +r.dataset.i; $('ssel').value = sel; render(); });
+  renderPlayers();
+}
+let arm = { key: null, t: 0 };
+const DANGER = ['resetPlayer', 'ban', 'delete'];
+function renderPlayers() {
+  if (!A) return; const pl = $('plist'), k2 = pl.scrollTop, live = Date.now() - arm.t < 3000;
+  let ph = '<table class="num"><tr><th>玩家</th><th>等級</th><th>總資產</th><th>現金</th><th>交易</th><th>狀態</th><th>操作</th></tr>';
+  A.players.forEach(p => {
+    const btn = (a, label, danger) => { const on = danger && live && arm.key === p.pid + ':' + a; return '<button data-a="' + a + '"' + (on ? ' class="armed"' : '') + '>' + (on ? '⚠ 再按一次' : label) + '</button>'; };
+    ph += '<tr><td>' + esc(p.name) + '</td><td>' + TIERS[p.tier || 0] + '</td><td>' + moneyH(p.eq) + '</td><td>' + moneyH(p.cash) + '</td><td>' + p.trades + '</td><td>' + (p.ban ? '🚫封鎖' : p.on ? '🟢' : '⚪') + '</td><td><div class="acts" data-pid="' + p.pid + '">' + btn('give', '給錢') + btn('resetPlayer', '重置', 1) + btn('kick', '踢出') + (p.ban ? btn('unban', '解封') : btn('ban', '封鎖', 1)) + btn('delete', '刪除', 1) + '</div></td></tr>';
+  });
+  pl.innerHTML = ph + '</table>'; pl.scrollTop = k2;
+}
+$('plist').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return; const pid = b.parentNode.dataset.pid, a = b.dataset.a, key = pid + ':' + a;
+  if (DANGER.includes(a) && !(arm.key === key && Date.now() - arm.t < 3000)) { arm = { key, t: Date.now() }; renderPlayers(); return; }
+  arm = { key: null, t: 0 };
+  if (a === 'give') { const amt = +$('gv').value; if (!amt) { log('請先在上方填金額', false); return; } cmd({ cmd: 'give', pid, amt }); } else cmd({ cmd: a, pid });
+  renderPlayers();
+});
+// 危險按鈕：第一次按只會變紅，3 秒內再按一次才執行
+function hookArm(root) {
+  root.querySelectorAll('button.dng').forEach(b => {
+    const real = b.onclick; if (b._armed !== undefined) return; b._armed = false; let tm = null, txt = b.textContent;
+    b.addEventListener('click', ev => { if (!b._armed) { ev.stopImmediatePropagation(); b._armed = true; b.classList.add('armed'); b.textContent = '⚠ 再按一次'; tm = setTimeout(() => { b._armed = false; b.classList.remove('armed'); b.textContent = txt; }, 3000); } else { b._armed = false; clearTimeout(tm); b.classList.remove('armed'); b.textContent = txt; } }, true);
+    void real;
+  });
+}
+$('ssel').onchange = e => { sel = +e.target.value; if (A) render(); };
+$('setp').onclick = () => { const p = +$('price').value; if (!(p > 0)) { log('請輸入價格', false); return; } cmd({ cmd: 'setPrice', sid: sel, price: p }); };
+$('price').onkeydown = e => { if (e.key === 'Enter') $('setp').click(); };
+$('lup').onclick = () => cmd({ cmd: 'lock', sid: sel, mode: 'up' }); $('ldn').onclick = () => cmd({ cmd: 'lock', sid: sel, mode: 'down' }); $('loff').onclick = () => cmd({ cmd: 'lock', sid: sel, mode: 'off' });
+$('setfv').onclick = () => cmd({ cmd: 'setFv', sid: sel, price: +$('fv').value });
+$('nsend').onclick = () => { const v = $('nsid').value; cmd({ cmd: 'news', sid: v === 'all' ? 'all' : +v, pct: +$('npct').value, ticks: +$('ntk').value, text: $('ntxt').value }); };
+$('asend').onclick = () => cmd({ cmd: 'announce', text: $('atxt').value });
+$('pz').onclick = () => cmd({ cmd: 'pause', on: true }); $('rs').onclick = () => cmd({ cmd: 'pause', on: false });
+$('tk').onchange = () => cmd({ cmd: 'tickMs', ms: +$('tk').value }); $('setvol').onclick = () => cmd({ cmd: 'vol', v: +$('vol').value });
+$('setsc').onclick = () => cmd({ cmd: 'setStartCash', v: +$('sc').value });
+$('settier').onclick = () => cmd({ cmd: 'setTier', x: [+$('t1').value, +$('t2').value, +$('t3').value] });
+$('rm').onclick = () => cmd({ cmd: 'resetMarket' }); $('rp').onclick = () => cmd({ cmd: 'resetPlayers' });
+hookArm(document);
+connect();
+</script>
+</body>
+</html>
