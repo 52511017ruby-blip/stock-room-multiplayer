@@ -108,6 +108,7 @@ table{width:100%;border-collapse:collapse}
 <section class="panel card" id="p-tr">
   <select id="ssel" aria-label="選擇股票"></select>
   <div class="hd num"><span class="n" id="hn">—</span><span class="p" id="hp">—</span><span class="c" id="hc">—</span><span class="hd2" id="hd2"></span></div>
+  <div style="display:flex;gap:6px;margin:6px 0"><button id="ct-line" class="on">走勢</button><button id="ct-k">K棒</button></div>
   <canvas id="cv"></canvas>
   <table class="bk num" id="bk"></table>
   <div class="ord">
@@ -164,7 +165,7 @@ table{width:100%;border-collapse:collapse}
 const $ = id => document.getElementById(id);
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } } };
 let ws = null, hello = null, joined = false, token = LS.get('mp_token'), tickMs = 2000, wantName = LS.get('mp_name') || '';
-let names = [], px = [], ch = [], lk = [], qf = [], st5 = [], tierX = [3, 10, 50], hist = [], sel = 0, bk = null, me = null, startCash = 1e7, lastTick = 0, retry = 0;
+let chartMode = 'line'; let names = [], px = [], ch = [], lk = [], qf = [], st5 = [], tierX = [3, 10, 50], hist = [], sel = 0, bk = null, me = null, startCash = 1e7, lastTick = 0, retry = 0;
 const TIERS = ['散戶', '中實戶', '大戶', '主力'];
 const fmt = n => Math.round(n).toLocaleString('en-US');
 function moneyH(n) { const a = Math.abs(n), s = n < 0 ? '-' : ''; if (a >= 1e12) return s + '$' + (a / 1e12).toFixed(2) + ' 兆'; if (a >= 1e8) return s + '$' + (a / 1e8).toFixed(2) + ' 億'; if (a >= 1e6) return s + '$' + (a / 1e4).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' 萬'; return s + '$' + fmt(n); }
@@ -270,8 +271,15 @@ function drawChart() {
   if (hi === lo) { hi += 1; lo -= 1; } const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
   const X = i => 4 + (W - 8) * i / (h.length - 1), Y = v => 6 + (H - 12) * (1 - (v - lo) / (hi - lo));
   if (bk && bk.sid === sel) { g.strokeStyle = mut; g.setLineDash([4, 4]); g.lineWidth = 1; g.beginPath(); g.moveTo(0, Y(bk.prev)); g.lineTo(W, Y(bk.prev)); g.stroke(); g.setLineDash([]); }
-  g.lineWidth = 2; g.strokeStyle = h[h.length - 1] >= (bk && bk.sid === sel ? bk.prev : h[0]) ? up : dn; g.beginPath();
-  h.forEach((v, i) => { i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); }); g.stroke();
+  if (chartMode === 'k') {
+    const N = 5, bars = [];
+    for (let i = 0; i < h.length; i += N) { const seg = h.slice(i, i + N); bars.push({ o: seg[0], c: seg[seg.length - 1], hi: Math.max(...seg), lo: Math.min(...seg) }); }
+    const bw = Math.max(2, (W - 8) / bars.length);
+    bars.forEach((b, i) => { const x = 4 + bw * i + bw / 2, col = b.c >= b.o ? up : dn; g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1; g.beginPath(); g.moveTo(x, Y(b.hi)); g.lineTo(x, Y(b.lo)); g.stroke(); const y1 = Y(Math.max(b.o, b.c)), y2 = Y(Math.min(b.o, b.c)); g.fillRect(x - bw * 0.35, y1, bw * 0.7, Math.max(1, y2 - y1)); });
+  } else {
+    g.lineWidth = 2; g.strokeStyle = h[h.length - 1] >= (bk && bk.sid === sel ? bk.prev : h[0]) ? up : dn; g.beginPath();
+    h.forEach((v, i) => { i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); }); g.stroke();
+  }
   g.fillStyle = mut; g.font = '11px sans-serif'; g.fillText(hi.toFixed(2), 4, 12); g.fillText(lo.toFixed(2), 4, H - 4);
 }
 function myPos() { return me && me.pos && me.pos[sel] ? me.pos[sel] : [0, 0, 0, 0, 0]; }
@@ -352,6 +360,8 @@ $('ggo').onclick = () => { send({ t: 'guard', sid: sel, sup: +$('gs').value || 0
 function showPanel(p) { document.querySelectorAll('.panel').forEach(x => x.classList.toggle('on', x.id === 'p-' + p)); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.p === p)); if (p === 'tr') { drawChart(); drawBook(); } }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showPanel(b.dataset.p));
 window.addEventListener('resize', drawChart);
+$('ct-line').onclick = () => { chartMode = 'line'; $('ct-line').classList.add('on'); $('ct-k').classList.remove('on'); drawChart(); };
+$('ct-k').onclick = () => { chartMode = 'k'; $('ct-k').classList.add('on'); $('ct-line').classList.remove('on'); drawChart(); };
 
 /* ---------- 加入 ---------- */
 $('nm').value = wantName;
