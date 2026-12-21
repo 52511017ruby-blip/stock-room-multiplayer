@@ -100,7 +100,7 @@ let ws = null, authed = false, A = null, sel = 0, retry = 0, built = false;
 function log(t, ok) { const e = $('log'); e.textContent = t; e.style.color = ok === false ? 'var(--up)' : ''; }
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-  ws.onopen = () => { retry = 0; const pw = sessionStorage.getItem('mp_apw'); if (pw) ws.send(JSON.stringify({ t: 'admin', pw })); };
+  ws.onopen = () => { retry = 0; const pw = localStorage.getItem('mp_apw'); if (pw) ws.send(JSON.stringify({ t: 'admin', pw })); };
   ws.onclose = () => { authed = false; $('stt').textContent = '連線中斷，重連中…'; setTimeout(connect, Math.min(8000, 1000 + 1500 * retry++)); };
   ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMsg(m); };
 }
@@ -108,11 +108,11 @@ const cmd = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(Object.
 function onMsg(m) {
   if (m.t === 'ares') {
     if (m.login) { authed = true; $('login').style.display = 'none'; $('app').style.display = 'block'; return; }
-    if (!authed) { $('lerr').textContent = m.msg; sessionStorage.removeItem('mp_apw'); return; }
+    if (!authed) { $('lerr').textContent = m.msg; localStorage.removeItem('mp_apw'); return; }
     log(m.msg, m.ok);
   } else if (m.t === 'atick') { A = m; render(); }
 }
-$('lg').onclick = () => { const pw = $('pw').value; if (!pw) return; sessionStorage.setItem('mp_apw', pw); $('lerr').textContent = ''; ws.send(JSON.stringify({ t: 'admin', pw })); };
+$('lg').onclick = () => { const pw = $('pw').value; if (!pw) return; localStorage.setItem('mp_apw', pw); $('lerr').textContent = ''; ws.send(JSON.stringify({ t: 'admin', pw })); };
 $('pw').onkeydown = e => { if (e.key === 'Enter') $('lg').click(); };
 
 function build() {
