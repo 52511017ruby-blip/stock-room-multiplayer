@@ -11,6 +11,9 @@ const { WebSocketServer } = require('ws');
 const PORT = +process.env.PORT || 3000;
 const ADMIN_PW = process.env.ADMIN_PASSWORD || crypto.randomBytes(4).toString('hex');
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'state.json');
+const KV_URL = process.env.UPSTASH_REDIS_REST_URL || '';
+const KV_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+async function kv(cmd) { const r = await fetch(KV_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + KV_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd) }); const j = await r.json(); if (j.error) throw new Error(j.error); return j.result; }
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const CFG = {
   startCash: +process.env.START_CASH || 10000000, // 玩家起始資金
@@ -564,30 +567,41 @@ function save() {
       stocks: stocks.map(s => ({ id: s.id, p: s.p, prev: s.prev, fv: s.fv, lu: s.lu, ld: s.ld, hist: s.hist, news: s.news, mom: s.mom })),
       players
     };
-    fs.writeFileSync(DATA_FILE + '.tmp', JSON.stringify(snap)); fs.renameSync(DATA_FILE + '.tmp', DATA_FILE);
+    const txt = JSON.stringify(snap);
+    fs.writeFileSync(DATA_FILE + '.tmp', txt); fs.renameSync(DATA_FILE + '.tmp', DATA_FILE);
+    if (KV_URL && KV_TOKEN) kv(['SET', 'stock-room-state', txt]).catch(e => console.error('遠端存檔失敗', e.message));
   } catch (e) { console.error('存檔失敗', e.message); }
 }
-function load() {
-  try {
-    if (!fs.existsSync(DATA_FILE)) return false;
-    const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+function applySave(d) {
+    if (!d) return false;
     state = Object.assign(state, d.state || {}); state.paused = false; M = d.M || M; banned = d.banned || banned; newsSeq = d.newsSeq || 0;
     if (d.cfg) { CFG.startCash = d.cfg.startCash || CFG.startCash; CFG.volMult = d.cfg.volMult || 1; if (d.cfg.tierX) CFG.tierX = d.cfg.tierX; }
     (d.stocks || []).forEach(x => { const s = stocks[x.id]; if (s) Object.assign(s, { p: x.p, prev: x.prev, fv: x.fv, lu: x.lu, ld: x.ld, hist: x.hist, news: x.news || [], mom: x.mom || 0 }); });
     players = d.players || {}; Object.values(players).forEach(p => { p.builds = p.builds || []; p.guards = p.guards || []; p.tier = p.tier || 0; }); stocks.forEach(buildBook);
     return true;
+}
+function load() {
+  try {
+    if (!fs.existsSync(DATA_FILE)) return false;
+    return applySave(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
   } catch (e) { console.error('讀檔失敗', e.message); return false; }
+}
+async function loadRemote() {
+  if (!KV_URL || !KV_TOKEN) return false;
+  try { const txt = await kv(['GET', 'stock-room-state']); if (!txt) return false; return applySave(JSON.parse(txt)); }
+  catch (e) { console.error('遠端讀檔失敗', e.message); return false; }
 }
 
 /* ---------------- 啟動 ---------------- */
 initMarket();
-const loaded = load();
+let loaded = false;
 function loop() {
   const t0 = Date.now();
   try { if (!state.paused) stepMarket(); else { stocks.forEach(s => { s.vtick = 0; }); } broadcastTick(); } catch (e) { console.error('tick 錯誤', e); }
   setTimeout(loop, Math.max(50, CFG.tickMs - (Date.now() - t0)));
 }
 if (require.main === module) {
+  (async () => { loaded = (await loadRemote()) || load();
   server.listen(PORT, () => {
     console.log('✅ 多人操盤室已啟動：http://localhost:' + PORT);
     console.log('   管理後台：http://localhost:' + PORT + '/admin.html');
@@ -596,6 +610,7 @@ if (require.main === module) {
   });
   loop();
   setInterval(save, 15000);
+  })();
   const bye = () => { save(); process.exit(0); };
   process.on('SIGTERM', bye); process.on('SIGINT', bye);
 }
